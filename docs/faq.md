@@ -10,6 +10,12 @@ Large project uploads are processed in the background using the AmpliconSuiteAgg
 **I selected many samples for batch download but didn't get a file immediately. What happened?**
 For batch downloads exceeding 100 samples, the server prepares the zip archive in the background to ensure stability. Once the archive is ready, you will receive an email (to the address associated with your account) containing a secure link to download the data.
 
+**Does my metadata sheet need a `cancer_type` column?**
+No. `sample_name` is the only required column. Adding the standard columns (`oncotree_code` or `cancer_type`, `specimen_kind`, `disease_state`, `sex`, `age` and others) makes your samples findable by the search filters. See [Add Metadata & Rename Samples](getting-started.md#4-add-metadata-rename-samples).
+
+**A sample page shows a cancer type I did not write. Did the site change my metadata?**
+No. The site never changes what you uploaded. It also reads your metadata into a controlled vocabulary (OncoTree for cancer types), shown in the sample's **Standardized** metadata with the column and text each value was read from. Your own columns are shown unchanged under **As uploaded**. See [Standardized Metadata](standardized-metadata.md).
+
 **Can I rename my samples after I've already uploaded them?**
 Yes. You can perform a "Deep Rename" by uploading a metadata file that includes a `sample_name_alias` column. Go to the "Edit Project" page, upload your metadata, and check the "Remap sample names" option. This will update the sample names across all database records and internal files.
 

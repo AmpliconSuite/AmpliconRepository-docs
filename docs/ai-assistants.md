@@ -39,10 +39,13 @@ once — no need to find a project first.
 | What can I filter on? | `/api/v1/features/facets/` |
 | Which **samples**, not which amplicons? | `/api/v1/features/samples/?gene_any=MYC` |
 | Is the U2OS cell line in here? | `/api/v1/features/samples/?sample_name_contains=U2OS` |
+| Which lung cancers carry ecDNA, however each project spelled "lung"? | `/api/v1/features/samples/?oncotree=LUNG&classification=ecDNA` |
+| Which sarcomas, of any site? | `/api/v1/features/samples/?grouping=SARCOMA` |
 
 Every row names its project, sample, feature, classification, genes, oncogenes,
 coordinates, and reference build, carries the feature's copy number (maximum
-and median), complexity score and captured interval length, and carries
+and median), complexity score and captured interval length, the sample's
+[standardized metadata](standardized-metadata.md) (`harmonized_values`), and
 `project_url`, `sample_url` and `sample_page_url` so the assistant can cite
 what it used. See the
 [API Reference](api.md) for the full parameter list, or fetch
@@ -72,8 +75,18 @@ are N amplicons" from a raw row count will overstate it. Ask for
 The **sample metadata is not**. `cancer_type`, `sample_type`, and
 `tissue_of_origin` are free text supplied by whoever submitted each project.
 They are not controlled vocabularies, they are not unified across projects, and
-many samples carry no value at all. This produces one specific failure, and it
-is worth knowing how to spot it:
+many samples carry no value at all.
+
+The site also reads that text into controlled vocabularies: OncoTree codes for
+cancer type, closed lists for specimen, tumour sampled, sex and the rest. Ask
+the assistant to filter on these (`oncotree=`, `grouping=`, `specimen_kind=`,
+...) rather than on free-text spellings, and to say which `source` and
+`confidence` each value it relied on has. See
+[Standardized Metadata](standardized-metadata.md) and the
+[API reference](api.md#standardized-metadata).
+
+Either way, many samples have no value for a field. This produces one specific
+failure, and it is worth knowing how to spot it:
 
 !!! warning "A filtered count is a floor, not an answer"
 
@@ -84,7 +97,9 @@ is worth knowing how to spot it:
 
     A good answer says so. `/api/v1/features/facets/` returns `total_rows`
     alongside the per-value counts precisely so an assistant can compare the
-    two and report the shortfall.
+    two and report the shortfall. The standardized filters reach more samples
+    than any one spelling, but the same holds for them: a sample whose project
+    states nothing about its cancer type is in no cancer type count.
 
 !!! warning "Rows are amplicons; the denominator is usually samples"
 
@@ -118,8 +133,9 @@ Two related habits worth asking for:
   quoting.
 - **Check the spelling used.** Case is folded for you, but granularity is not:
   `Breast` and `Breast Adenocarcinoma` are separate values covering overlapping
-  samples. An assistant should read `/features/facets/` and query the spellings
-  it finds there rather than guessing.
+  samples. An assistant filtering on free text should read `/features/facets/`
+  and query the spellings it finds there rather than guessing, or use
+  `oncotree=BREAST`, which needs no spelling.
 - **Treat `NA` as a value, not a gap.** It means the submitter recorded "not
   applicable". It is filterable, and it is common.
 
