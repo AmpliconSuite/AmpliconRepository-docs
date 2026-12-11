@@ -45,8 +45,9 @@ https://ampliconrepository.org/api/v1
 | `GET` | `/features/` | optional | Search every amplicon in the repository at once |
 | `GET` | `/features/samples/` | optional | The same search, one entry per sample instead of per amplicon |
 | `GET` | `/features/facets/` | optional | The values `/features/` can be filtered on, with counts |
-| `GET`/`POST`/`DELETE` | `/token/` | required | Inspect, regenerate, or revoke your API token |
+| `GET`/`POST`/`DELETE` | `/token/` | browser login | Inspect, regenerate, or revoke your API token. A token cannot authenticate here |
 | `GET` | `/openapi.json` | none | Machine-readable specification of every endpoint |
+| `GET` | `/` | none | An index of the endpoints above, with absolute URLs |
 
 All responses are JSON except `download/`, which returns a `.tar.gz` archive. Auth is "optional" in the sense that public projects need no token; private projects require one.
 
@@ -90,14 +91,19 @@ curl -s "$BASE/features/?gene_any=EGFR&count_only=true"
 ```
 
 The response is `{"count": N, "sample_count": M, "results": [...],
-"next_cursor": "...", "reference_builds": {...}}`. Page by passing the returned
+"next_cursor": "...", "reference_builds": {...}, "vocabulary": {...}}`, plus
+`gene_terms` when the query names genes. Page by passing the returned
 `next_cursor` back as `?cursor=`. Each row carries:
 
 `project_id`, `project_name`, `project_url`, `sample_name`, `sample_url`,
-`sample_page_url`, `feature_id`, `classification`, `genes`, `oncogenes`,
-`locations`, `reference_build`, `feature_max_copy_number`,
+`sample_page_url`, `feature_id`, `classification`, `genes`, `gene_ids`,
+`oncogenes`, `locations`, `reference_build`, `feature_max_copy_number`,
 `feature_median_copy_number`, `complexity_score`, `captured_interval_length`,
-`cancer_type`, `sample_type`, `tissue_of_origin`.
+`cancer_type`, `sample_type`, `tissue_of_origin`, `harmonized_values`.
+
+`cancer_type`, `sample_type` and `tissue_of_origin` are the submitter's text.
+`harmonized_values` holds the same sample in controlled vocabularies; see
+[Standardized metadata](#standardized-metadata).
 
 The four numbers are AmpliconClassifier's per-feature results — the same
 values as the "Feature maximum copy number", "Feature median copy number",
@@ -146,26 +152,43 @@ omitting them makes a bulk pull much smaller.
 
 | Parameter | Notes |
 | --- | --- |
-| `gene_any`, `gene_all` | Comma-delimited gene symbols. `gene_all` requires all of them |
+| `gene_any`, `gene_all` | Comma-delimited genes. `gene_all` requires all of them. See [Gene names](#gene-names) |
 | `same_amp` | With `gene_all`, require the genes on one amplicon rather than one sample |
 | `oncogenes_only` | Match against the oncogene list rather than all genes |
 | `classification` | `ecDNA`, `BFB`, `Linear`, … — see `/features/facets/` |
-| `cancer_type`, `sample_type`, `tissue_of_origin` | Free-text sample metadata |
-| `project_id`, `project_name`, `sample_name` | Restrict to a project or sample. `sample_name` is exact, with case folded for you |
+| `cancer_type`, `sample_type`, `tissue_of_origin` | Free-text sample metadata, as each submitter wrote it |
+| `oncotree`, `grouping`, `specimen_kind`, `disease_state`, `sex`, `age_min`, ... | Standardized sample metadata. See [Standardized metadata](#standardized-metadata) |
+| `project_id`, `project_name`, `sample_name` | Restrict to a project or sample. `project_id` may repeat, as an OR. `project_name` is one exact name, with case folded. `sample_name` is exact, with case folded for you |
 | `sample_name_contains` | Case-insensitive substring of the sample name — see [Finding a sample by name](#finding-a-sample-by-name) |
-| `reference_build` | `hg38`, `hg19`, `mm10` |
+| `reference_build` | `hg38`, `hg19`, `mm10`. `GRCh38` and `GRCh37` fold to `hg38` and `hg19` |
 | `limit`, `cursor`, `fields`, `count_only` | Paging and response shape |
 
 Gene lists are comma-delimited, because a comma cannot occur in a gene symbol.
-**Metadata values are not** — real ones contain commas — so pass several by
+**Free-text metadata values are not** — real ones contain commas — so pass several by
 repeating the parameter:
 
 ```bash
-curl -s "$BASE/features/?tissue_of_origin=Lung&tissue_of_origin=lung"
+curl -s "$BASE/features/?cancer_type=Breast&cancer_type=Breast%20Adenocarcinoma"
 ```
+
+Only the free-text metadata filters, the standardized filters that name
+values, `classification` and `project_id` repeat. Any other parameter sent
+twice with different values is a `400`, not the last value winning.
 
 An unrecognised parameter is a `400` naming the ones that exist, so a `200`
 always means your filter was applied.
+
+### Gene names
+
+A gene term can be an NCBI symbol, an alias, a former name or an NCBI Gene ID
+(`HER2`, `C17orf37`, `84299`). Each is resolved to one gene, and found under
+every name AmpliconSuite used for it in hg19 and hg38 results. The response's
+`gene_terms` says what each term was taken to mean, and each row's `gene_ids`
+lists the NCBI Gene IDs of its genes.
+
+A name with more than one meaning (`NEU`) is a `400` with code
+`ambiguous_gene`, listing the candidates. A name AmpliconSuite does not
+annotate is a `400` with code `gene_not_tracked`.
 
 ## One entry per sample
 
@@ -246,13 +269,20 @@ call it:
     "cancer_type":       [...],
     "sample_type":       [...],
     "tissue_of_origin":  [...],
-    "reference_build":   [...]
-  }
+    "reference_build":   [...],
+    "oncotree":          [{"value": "BRAIN", "count": 5613, "label": "CNS/Brain"}, ...],
+    "grouping":          [{"value": "GBM", "count": 609}, ...],
+    "specimen_kind":     [...],
+    "disease_state":     [...],
+    ...
+  },
+  "vocabulary": {"oncotree": "oncotree_2026_11_20", "vocab_version": "..."}
 }
 ```
 
 Every value listed here is filterable under the name it is listed under, and
-returns exactly the count shown.
+returns exactly the count shown. The standardized facets are described under
+[Standardized metadata](#standardized-metadata).
 
 !!! warning "`total_rows` is there for a reason: a filtered count is a floor"
 
@@ -277,6 +307,105 @@ returns exactly the count shown.
     Adenocarcinoma` are separate values over overlapping samples, so query the
     spellings the facets endpoint actually lists. And `NA` is a recorded value
     meaning "not applicable", not a gap.
+
+    To ask for every sample of a kind rather than every spelling of it, use
+    the standardized filters below. They have the same limit: a sample whose
+    project states nothing for a field is in no facet entry for it.
+
+## Standardized metadata
+
+The site also reads each sample's metadata into controlled vocabularies:
+OncoTree for cancer type, closed lists for the other fields. What these values
+mean, and where they come from, is on the
+[Standardized Metadata](standardized-metadata.md) page. In the API they are
+separate parameters, and the free-text ones above keep their meaning.
+
+```bash
+# Every lung cancer, however each project spelled it
+curl -s "$BASE/features/samples/?oncotree=LUNG"
+
+# Every sarcoma, across the tissues OncoTree files them under
+curl -s "$BASE/features/?grouping=SARCOMA&classification=ecDNA"
+
+# IDH-mutant diffuse gliomas
+curl -s "$BASE/features/samples/?oncotree=DIFG&idh_status=mutant"
+
+# Metastases sampled from the liver
+curl -s "$BASE/features/samples/?disease_state=metastatic&specimen_site=LIVER"
+```
+
+| Parameter | Values |
+| --- | --- |
+| `oncotree` | An OncoTree code, matching that node and everything under it. `?oncotree=LUNG` returns lung adenocarcinomas, squamous cell carcinomas, small cell carcinomas, and samples coded only as lung. Case-insensitive |
+| `grouping` | A named set of codes searched as one, for cancers OncoTree files under several tissues: `GBM` (glioblastoma of any IDH status, including samples labelled before the 2021 WHO reclassification), `GLIOMA`, `SARCOMA`, `LEUKEMIA`, `MELANOMA`, `SQUAMOUS`, `NEUROENDOCRINE`, `RHABDOID`, `GERM_CELL`, `MESOTHELIOMA`, `PRECURSOR` (precancerous lesions) |
+| `specimen_kind` | `tumor_tissue`, `normal_tissue`, `biofluid`, `cell_line`, `pdx`, `organoid`, `patient_derived_other`, `engineered_model`, `other` |
+| `specimen_site` | Where the sample was taken: an OncoTree tissue (`LIVER`), or `blood`, `bone_marrow`, `lymph_node`, `urine`, `ascites`, `pleural_effusion`, `pericardial_effusion`. For a metastasis, the metastasis |
+| `disease_state` | `primary`, `metastatic`, `recurrent`, `second_malignancy`, `non_malignant` |
+| `sex` | `female`, `male` |
+| `species` | An NCBI Taxonomy id or name: `9606` (`Homo sapiens`), `10090` (`Mus musculus`) |
+| `assay_strategy`, `assay_analyte`, `assay_resolution`, `assay_read_type` | `wgs`, `wes`, `targeted_panel`, `other`; `genomic_dna`, `cell_free_dna`; `bulk`, `single_cell`; `short_read`, `long_read` |
+| `idh_status`, `h3_status`, `codel_1p19q` | `mutant`, `wildtype`; `k27_altered`, `g34_mutant`, `wildtype`; `codeleted`, `non_codeleted`. As the metadata states them, or as the cancer type names them (`GB` is IDH-wildtype) |
+| `pediatric`, `has_os` | `true` or `false`: under 18; has overall survival data |
+| `age_min`, `age_max` | Years, inclusive. Only samples with an age in years match |
+| `min_confidence` | `low`, `medium`, `high`, `human`: keep samples none of whose standardized values is below it |
+| `confidence` | `high`, `medium`, `low`: keep samples whose least certain value is at that level. A value a person decided counts as high |
+
+`sex`, `disease_state` and `specimen_site` also take `not_stated`, for samples
+with no value. Several values of one parameter are an OR, repeated or
+comma-joined (`?grouping=SARCOMA,MELANOMA`). A value outside the vocabulary is
+a `400` naming the valid ones, never an empty result. `/features/facets/`
+lists the values that occur, with counts, and with a `label` for OncoTree
+codes, taxon ids and specimen sites.
+
+### In responses
+
+Each row from `/features/` carries **`harmonized_values`**: the sample's values
+as the filters match them, with `confidence`, the level of its least certain
+value (`human` when a person decided every one).
+
+```json
+"harmonized_values": {
+  "cancer_type": "GB", "cancer_type_name": "Glioblastoma, IDH-Wildtype",
+  "tissue": "BRAIN", "tissue_name": "CNS/Brain", "groupings": ["GBM"],
+  "specimen_kind": "cell_line", "specimen_site": null, "disease_state": null,
+  "species": 9606, "sex": null, "age_years": null, "pediatric": null,
+  "has_os": false, "assay_strategy": "wgs", "assay_analyte": "genomic_dna",
+  "assay_resolution": "bulk", "assay_read_type": "short_read",
+  "idh_status": "wildtype", "h3_status": null, "codel_1p19q": null,
+  "confidence": "high"
+}
+```
+
+Each sample from `/features/samples/`, and each row from the one-sample
+endpoint `/projects/<id>/samples/<name>/`, carries **`harmonized`**: per field,
+a record with
+
+- `value`, or, when there is none, `absence_reason`: `missing`, `unmappable`,
+  `not_applicable` or `conflicting`. A non-malignant sample that names no
+  cancer has cancer type `not_applicable`, not `missing`;
+- `source`: `human`, `id_lookup`, `column`, `synonym`, or `site_default` for a
+  sequencing part no column states;
+- `confidence`: `high`, `medium` or `low`;
+- `evidence`: the columns and raw values it was read from;
+- `rule` and `vocab_version`.
+
+```json
+"cancer_type": {
+  "value": {"code": "GB", "name": "Glioblastoma, IDH-Wildtype", "tissue": "CNS/Brain", ...},
+  "absence_reason": null,
+  "source": "id_lookup",
+  "confidence": "high",
+  "evidence": [{"column": "sample_identity", "raw_value": "GBM39HSR_Wu2019"}],
+  ...
+}
+```
+
+A value is only as good as its source, so say which one you relied on when
+you report a number. Search responses carry `vocabulary`, the OncoTree
+release in use, to cite.
+
+Standardized values cover public projects and, for their members with a
+token, private ones.
 
 ## Machine-readable specification
 
@@ -434,10 +563,19 @@ Project metadata:
 curl -s "$BASE/projects/${PROJECT_ID}/"
 ```
 
-Sample metadata (one JSON object per sample, with classification, copy-number, and oncogene fields):
+The project's sample rows: one JSON object per row of AmpliconClassifier's
+results table, so a sample with several features has several. Column names
+are the results table's, with spaces replaced by underscores:
 
 ```bash
 curl -s "$BASE/projects/${PROJECT_ID}/samples/"
+```
+
+One sample's rows, each carrying the sample's standardized metadata as
+`harmonized`:
+
+```bash
+curl -s "$BASE/projects/${PROJECT_ID}/samples/GBM39/"
 ```
 
 Add the token header for private projects:
@@ -466,9 +604,12 @@ Errors carry a uniform body:
 Branch on `code`, not on the prose in `error`. The prose may be reworded; the
 code will not.
 
-`400` includes one case worth knowing: an unrecognised query parameter is
+`400` includes cases worth knowing: an unrecognised query parameter is
 **rejected**, not ignored, and the error names the parameters that do exist. A
-`200` therefore means your filter was applied.
+`200` therefore means your filter was applied. So is a standardized value
+outside its vocabulary, a parameter that takes one value sent twice with
+different values (`invalid_parameter`), and a gene name with no single
+meaning (`ambiguous_gene`).
 
 </content>
 </invoke>

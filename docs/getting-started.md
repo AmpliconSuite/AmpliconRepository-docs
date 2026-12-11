@@ -235,15 +235,106 @@ When adding data, you can choose from three modes:
 
 ## 4. Add Metadata & Rename Samples
 
-You can upload a metadata file (CSV, TSV, or XLSX) to annotate your samples.
+You can upload a metadata sheet (`.csv`, `.tsv`, or `.xlsx`, first worksheet)
+with one row per sample. Add it on the **New Project** page, or later on the
+project's edit page.
 
-**Metadata Requirements:**
-* **First Column:** Must be `sample_name` (must match the names in your uploaded data).
-* **Second Column:** Must be `cancer_type`.
-* **Additional Columns:** Any other annotations (Tissue, Stage, Treatment, etc.).
+### What the sheet needs
+
+* **`sample_name`** is the only required column. It holds each sample's name
+  as the site shows it. Column order does not matter.
+* **Every other column is optional**, and every column is kept exactly as you
+  wrote it. Every cell is read as text, so `053` stays `053`.
+* **Standard columns** are also read into the site's
+  [standardized metadata](standardized-metadata.md), which search, the project
+  summary and the downloads use. Some other common column names are read too
+  (`biological_sex`, `age_in_years`, `primary_disease` and more); the check
+  described below shows which of your columns were read. A column the site does
+  not read is still stored, shown on the sample page and included in downloads.
+
+The upload page lists every standard column with its accepted values, and
+offers a template sheet with them as headers. In brief:
+
+| Column | What to write |
+| --- | --- |
+| `sample_name` | Required. The sample's name on the site. |
+| `oncotree_code` | An [OncoTree](https://oncotree.mskcc.org/) code, such as `LUAD` |
+| `cancer_type` | The diagnosis in words, such as `Lung adenocarcinoma` |
+| `tissue_of_origin` | The organ of the primary tumour |
+| `specimen_kind` | `tumor_tissue`, `normal_tissue`, `biofluid`, `cell_line`, `pdx`, `organoid`, `patient_derived_other`, `engineered_model`, `other` |
+| `specimen_site` | Where the specimen was taken: an organ, or `blood`, `bone_marrow`, `lymph_node`, `urine`, `ascites`, `pleural_effusion`, `pericardial_effusion` |
+| `disease_state` | `primary`, `metastatic`, `recurrent`, `second_malignancy`, `non_malignant` |
+| `cell_line_name` | For a cell line or model: its name, as you use it |
+| `rrid` | For a cell line: its Cellosaurus accession, such as `CVCL_0023` |
+| `species` | `Homo sapiens`, `Mus musculus`, only when it differs from what the reference genome implies |
+| `sex` | `female`, `male` (of the donor, for models too) |
+| `age` | Age in years, a number |
+| `vital_status`, `days_to_death`, `days_to_last_follow_up` | `Alive` or `Dead`; days |
+| `idh_status` | `mutant`, `wildtype` |
+| `h3_status` | `k27_altered`, `g34_mutant`, `wildtype` |
+| `codel_1p19q` | `codeleted`, `non_codeleted` |
+| `assay_strategy` | `wgs`, `wes`, `targeted_panel`, `other`, only when not whole-genome sequencing |
+| `assay_analyte` | `genomic_dna`, `cell_free_dna`, only when not genomic DNA from cells |
+| `assay_resolution` | `bulk`, `single_cell`, only when not bulk sequencing |
+| `assay_read_type` | `short_read`, `long_read`, only to override what the analysis tool implies |
+
+A value in a standard column's own vocabulary is read with high confidence.
+Other wording is read when the site recognises it (`F` for female, `GBM`). Otherwise
+it is kept as written and has no standardized value. Content never causes an
+upload to be refused.
+
+### The upload checks the sheet as soon as you choose it
+
+Before you submit, the page shows how the site will read the sheet. For each
+standardized field it shows which columns it read, how many samples got a
+value and at what confidence, the values it could not recognise, and the
+samples whose columns disagree. It also warns about blank or duplicated
+`sample_name` values. Where `sample_name` is duplicated, the last row wins.
+
+The server refuses a sheet only when it has no `sample_name` column, or, on the
+edit page, when none of its rows names a sample of the project. Either way,
+nothing is changed.
+
+### A sheet on the edit page is a patch
+
+A sheet uploaded when the project is created becomes the samples' metadata. A
+sheet uploaded later, on the edit page, changes only what it lists:
+
+* For each sample the sheet names, each column in the sheet replaces that
+  column's value.
+* **A blank cell clears the value.**
+* Columns and samples the sheet leaves out keep what they have.
+
+So to fix a few values, upload a small sheet with `sample_name` plus the
+columns you are fixing, for the samples you are fixing. The edit page also
+offers **download this project's current sheet**. Edit that file and upload it
+back, and only the cells you changed are changed.
+
+### Downloaded `std_` columns are dropped
+
+The project's **Download Metadata** TSV adds the site's standardized values as
+`std_` columns (for example `std_cancer_type`, `std_specimen_kind`). If you
+upload that file back, those columns are dropped and the upload says so. They
+are the site's reading, not your statement. To state a value, put it in the
+standard column (`specimen_kind`, not `std_specimen_kind`).
+
+The TSV is an export, not a sheet. It also carries the analysis's own
+per-sample values, which would be stored as sheet columns if you uploaded it
+back. To edit metadata, start from the current sheet on the edit page instead.
 
 ### Deep Renaming with Aliases
-If your metadata includes a column named **`sample_name_alias`**, the repository can perform a "Deep Rename." This physically renames the samples in the database and across all internal files (tables, logs, etc.) to match your aliases, making the project much easier for others to navigate.
+
+If your sheet includes a column named **`sample_name_alias`**, the page offers
+a **Remap sample_names with sample_name_alias** option. Ticking it performs a
+"Deep Rename": the project is re-processed and its samples are renamed to their
+aliases in the database and across the internal files (tables, logs, etc.).
+This makes the project easier for others to navigate. On the edit page,
+renaming creates a new version of the project, and the box is never ticked for
+you.
+
+The original names are kept as `original_sample_name`. A row of a later sheet
+matches a sample when its `sample_name`, `original_sample_name` or
+`sample_name_alias` holds any of the sample's names.
 
 ## Need help?
 

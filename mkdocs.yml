@@ -55,6 +55,7 @@ nav:
       - API Reference: api.md
       - AI Assistants: ai-assistants.md
       - Analysis Tools: analysis-tools.md
+      - Standardized Metadata: standardized-metadata.md
   - Help & project:
       - FAQ: faq.md
       - Team & Contributors: contributors.md
