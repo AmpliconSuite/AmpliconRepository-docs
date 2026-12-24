@@ -155,6 +155,7 @@ omitting them makes a bulk pull much smaller.
 | `gene_any`, `gene_all` | Comma-delimited genes. `gene_all` requires all of them. See [Gene names](#gene-names) |
 | `same_amp` | With `gene_all`, require the genes on one amplicon rather than one sample |
 | `oncogenes_only` | Match against the oncogene list rather than all genes |
+| `include_unknown_amp_mode` | `true` to also match genes in a feature's neighboring unknown amplification mode region. See [Gene names](#gene-names) |
 | `classification` | `ecDNA`, `BFB`, `Linear`, … — see `/features/facets/` |
 | `cancer_type`, `sample_type`, `tissue_of_origin` | Free-text sample metadata, as each submitter wrote it |
 | `oncotree`, `grouping`, `specimen_kind`, `disease_state`, `sex`, `age_min`, ... | Standardized sample metadata. See [Standardized metadata](#standardized-metadata) |
@@ -189,6 +190,18 @@ lists the NCBI Gene IDs of its genes.
 A name with more than one meaning (`NEU`) is a `400` with code
 `ambiguous_gene`, listing the candidates. A name AmpliconSuite does not
 annotate is a `400` with code `gene_not_tracked`.
+
+A gene matches on the feature itself. An ecDNA or BFB may also have a
+neighboring unknown amplification mode region: segments of its amplicon that
+border it but could not be confidently assigned to it (see the
+[FAQ](faq.md)). Their genes are listed as each row's
+`unknown_amp_mode_genes`, apart from `genes`, and
+`include_unknown_amp_mode=true` makes a gene search match them too. Each
+row's `matched_in` is `feature`, or `unknown-amp-mode` for a row only that
+parameter returns, and every gene search's `unknown_amp_mode` object counts
+those rows and their samples, whether they were included or not. A row with
+`unknown_amp_mode_known: false` is from a project version for which these
+regions were never recorded: an empty list there means unknown, not none.
 
 ## One entry per sample
 
