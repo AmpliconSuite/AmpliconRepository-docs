@@ -34,13 +34,13 @@ More about these files is available from the [AC GitHub Readme](https://github.c
 
 *   **`*_result_table.tsv`**: The authoritative list of all focal amplifications identified across the project.
 *   **`*_amplicon_classification_profiles.tsv`**: Detailed profiles for each identified amplicon.
-*   **`*_gene_list.tsv`**: Every gene on every identified feature, with its own copy number (`gene_cn`) and whether either end of it is truncated. Rows whose `feature` is `unknown_1` are the genes of a neighboring unknown amplification mode region, segments that border an ecDNA or BFB but could not be confidently assigned to it (see the [FAQ](faq.md)). This is the only place per-gene copy number is recorded; the API and `aggregated_results.csv` carry the feature's copy number, not the gene's.
+*   **`*_gene_list.tsv`**: Every gene on every identified feature, with its own copy number (`gene_cn`) and whether either end of it is truncated. Rows whose `feature` is `unknown_1` are the genes of an unassigned region (AmpliconClassifier's unknown amplification mode), segments that border an ecDNA or BFB but could not be confidently assigned to it (see the [FAQ](faq.md)). This is the only place per-gene copy number is recorded; the API and `aggregated_results.csv` carry the feature's copy number, not the gene's.
 *   **`*_ecDNA_counts.tsv`**: Summary counts of ecDNA identified in the project.
 *   **`*_ecDNA_context_calls.tsv`**: Data regarding the genomic context of identified ecDNA.
 *   **`*_feature_basic_properties.tsv` & `*_feature_entropy.tsv`**: Metrics regarding the complexity and properties of identified features.
 *   **Subdirectories**:
     *   **`*_annotated_cycles_files/`**: Contains cycle files annotated with gene information.
-    *   **`*_classification_bed_files/`**: Contains BED files for each identified feature, and one (`*_unknown_1_intervals.bed`) for each neighboring unknown amplification mode region.
+    *   **`*_classification_bed_files/`**: Contains BED files for each identified feature, and one (`*_unknown_1_intervals.bed`) for each unassigned region.
     *   **`*_SV_summaries/`**: Summaries of structural variants associated with the features.
 
 ## Other Files: `other_files/`
@@ -74,7 +74,7 @@ The archive contents depend on which results are available for the sample:
 *   **`*_result_data.tsv`**: One row per classified feature. File-reference columns contain relative paths to the corresponding files in the ZIP.
 *   **`*_sample_metadata.json`**: Sample-level metadata.
 *   **`*_CNV_CALLS.bed`**: Whole-genome copy number calls used to identify candidate focal amplification regions. AA independently re-estimates copy number within those regions and does not use these calls internally.
-*   **`*_classification_bed_files/`**: One BED file per classified feature, plus one per neighboring unknown amplification mode region (`<sample>_amplicon<N>_unknown_1.bed`), once even when two features share it.
+*   **`*_classification_bed_files/`**: One BED file per classified feature, plus one per unassigned region (`<sample>_amplicon<N>_unknown_1.bed`), once even when two features share it.
 *   **`*_sashimi_plots/`**: Available graph and cycle visualizations in PNG and PDF formats.
 *   **`*_graph.txt` and `*_cycles.txt`**: Available reconstruction graph and cycle files.
 *   **`<reconstruction-directory>.tar.gz`**: The complete AA or CoRAL reconstruction-results directory. Newer projects preserve the original directory name; older projects may use `aa_directory.tar.gz`.
