@@ -24,6 +24,13 @@ Yes. You can perform a "Deep Rename" by uploading a metadata file that includes 
 
    - AmpliconArchitect uses the term "amplicon" to represent a bioinformatic concept of a collection of genome intervals linked by structural variants or having close proximity in the linear genome (thus being amplified together). Inside the regions comprising an "amplicon", there may be various focal amplifications. Each focal amplification identified by AmpliconClassifier is termed a "feature". Within an amplicon there may be multiple distinct focal amplifications. E.g., an ecDNA and a BFB or two different ecDNA, etc. AmpliconClassifier would then ID these as `[sampleX]_amplicon1_ecDNA_1` (first ecDNA found in amplicon1 of sampleX).
 
+**What is an "unassigned region" under an ecDNA or BFB?**
+
+   - When AmpliconClassifier finds an ecDNA or a BFB, some amplified segments of the same amplicon may border it but could not be confidently assigned to it. The site calls them an unassigned region; AmpliconClassifier reports them as unknown amplification mode (`unknown_1` in its output). It is not a feature of its own and has no classification: it is listed as *Unassigned*, and it is not counted in any total.
+   - On a sample page, an ecDNA or BFB that has one shows **Unassigned region** under its location. Opening it adds a row under the feature with the region's oncogenes, every gene with its copy number, its intervals, its size and its BED file. When two features of an amplicon share the region, it appears under both.
+   - A gene search matches genes on the features themselves. Tick **Include unassigned regions** to also find the features whose unassigned region holds the gene; the page says how many samples that adds, and the rows found only that way open their region row.
+   - A project version uploaded before the site recorded these regions says so on its sample pages ("not recorded"): there, no region means unknown, not none.
+
 **How do I interpret the AA cycles file? Are the entries each an ecDNA?**
 
    - The contents of the AA cycles file represent bioinformatic decompositions of the AA amplicon. In most cases each entry in that file is a bioinformatic substructure of the true focal amplification structure. Obtaining a completely resolved structure for a focal amplification from short read data is typically not possible unless there is a trivial structure to the focal amplification, there are no SVs missed by the short reads, and heterogeneity is minimal. Consequently, users should think carefully before visualizing these cycles using CycleViz.
